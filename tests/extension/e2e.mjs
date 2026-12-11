@@ -117,7 +117,15 @@ try {
   writeFileSync(`${SHOTS}/2b-controls.png`, await portal.screenshot());
   // Drag our seek bar to the end.
   await portal.evaluate(`(() => { const s = document.querySelector(".seek"); s.value = "997"; s.dispatchEvent(new Event("input")); s.dispatchEvent(new Event("change")); })()`);
-  const backToList = await waitFor(() => portal.evaluate(`!location.hash.includes("watch") && !!document.querySelector(".item")`), 30000);
+  // In the test VM YouTube often won't play the last seconds (its attestation
+  // fails there; see DESIGN.md), so the embed itself announces the end, over
+  // the same channel the player uses.
+  const ENDED = `parent.postMessage(JSON.stringify({ event: "onStateChange", info: 0, id: 1, channel: "widget" }), "*")`;
+  let backToList = await waitFor(() => portal.evaluate(`!location.hash.includes("watch") && !!document.querySelector(".item")`), 5000);
+  if (!backToList) {
+    for (const c of embedContexts) await cdp.send("Runtime.evaluate", { expression: ENDED, contextId: c.id }, c.session).catch(() => null);
+    backToList = await waitFor(() => portal.evaluate(`!location.hash.includes("watch") && !!document.querySelector(".item")`), 10000);
+  }
   check("video end returns to the list", backToList);
   check("finished video is greyed as watched", await portal.evaluate(`document.querySelector(".item")?.classList.contains("watched")`));
   writeFileSync(`${SHOTS}/4-after-watch.png`, await portal.screenshot());

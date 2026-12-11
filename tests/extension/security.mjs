@@ -175,9 +175,13 @@ try {
     await new Promise(r => setTimeout(r, 1500));
     return out;
   })()`);
+  // The blocked frame is either an error page in the site's frame tree or,
+  // in newer Brave, its own target at chrome-extension://invalid/.
   const tree = await cdp.send("Page.getFrameTree", {}, site.sessionId);
-  const child = tree.frameTree.childFrames?.[0]?.frame;
-  const framed = child && child.url.startsWith("chrome-extension://") && !child.unreachableUrl;
+  const iframeTargets = (await cdp.send("Target.getTargets")).targetInfos.filter(t => t.type === "iframe").map(t => t.url);
+  const child = tree.frameTree.childFrames?.[0]?.frame ??
+    (iframeTargets.some(u => u === "chrome-extension://invalid/") ? { url: "chrome-error://blocked (chrome-extension://invalid/)" } : undefined);
+  const framed = iframeTargets.some(u => u.startsWith(EXT)) || (child && child.url.startsWith("chrome-extension://") && !child.unreachableUrl);
   check("a website can't read extension files", siteRes.fetch === "blocked" && siteRes.manifest === "blocked", JSON.stringify(siteRes));
   check("a website can't frame the portal (no clickjacking)", !framed && /^chrome-error:/.test(child?.url || ""), `child frame: ${child?.url} ${child?.unreachableUrl || ""}`);
   check("a website can't message the extension", siteRes.runtime === "absent" || siteRes.message === "rejected", JSON.stringify(siteRes));
