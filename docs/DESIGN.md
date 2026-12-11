@@ -11,8 +11,8 @@ Python version (local server + launchd fetch) is a separate project,
 
 ## Testing: in a VM only, never on the host
 The host holds the user's real browser profile and data, so all tests —
-unit and browser — run in a disposable macOS VM (Lima). The host only
-copies files in. VM name and guest paths come from
+unit and browser — run in a disposable macOS VM (Lima, or any VM reached
+over ssh). The host only copies files in. VM name and guest paths come from
 `tests/extension/vm.env` (local, ignored; copy `vm.env.example`). The guest
 needs Brave and Node 22+.
 - `tests/extension/vm-run.sh --test` — unit tests (Node, `unit.test.mjs`).
@@ -100,17 +100,23 @@ the extension ID in URLs/headers/bodies, planted cookies, and rule scope.
   and never applies to `main_frame`. Tabs are released on `pagehide` and
   `tabs.onRemoved`. Normal YouTube browsing is untouched (tested).
 - **Blocked in Pacifier's tab:** doubleclick/googlesyndication/ads/analytics
-  hosts, `/api/stats/ads`, `/pagead/`, `/ptracking`, `log_event`, and
-  Google's fingerprinting: BotGuard (`google.com/js/th/`) and attestation
-  (`jnn-pa.googleapis.com`). If YouTube ever refuses to play without
-  attestation, those two are the ones to unblock.
+  hosts, `/api/stats/ads`, `/api/stats/atr`, `/pagead/`, `/ptracking` and
+  `log_event`.
+- **Not blocked, reluctantly:** BotGuard (`google.com/js/th/`) and
+  attestation (`jnn-pa.googleapis.com`), which fingerprint the browser.
+  Blocked until December 2026, when videos began stopping after about 47
+  seconds: YouTube marks the stream "attestation required" and sends no more
+  video. They still get no cookies. **The test VM can't check this:** there,
+  YouTube stops every video at about 47 seconds, even in a plain embed
+  without Pacifier, so long playback has to be checked in a real browser.
 - **Extension ID:** the embed gets no `origin` parameter and
   `referrerpolicy="no-referrer"`, so the ID is in no URL, header or body
   (tested). **Known residual risk:** YouTube's scripts in the embed can
   still *read* it via `location.ancestorOrigins`, which Chromium neither
   masks nor lets anyone override. Nothing observed transmits it, but
-  BotGuard-style encrypted payloads couldn't be inspected — hence blocking
-  them. The unpacked ID is derived from the folder path.
+  BotGuard's encrypted payloads can't be inspected, and they're now allowed
+  (above), so assume Google could learn it. The unpacked ID is derived from
+  the folder path.
 - **Input:** video/channel IDs must match `^[\w-]{11}$` / `^UC[\w-]{22}$`;
   anything else from YouTube is dropped. Caches keyed by IDs are
   null-prototype objects. Creator entries (from storage or the seed file)
@@ -199,8 +205,6 @@ Recorded here in case it comes up again.
 a reviewer or a later complaint could reject the extension or remove it.
 - `embed-filter.js` hides YouTube branding and links, which YouTube's
   embedded-player policies forbid.
-- Blocking BotGuard and attestation could be seen as interfering with
-  YouTube's systems (ad blocking alone is accepted on the store).
 - Reading YouTube's pages instead of the official Data API goes against
   YouTube's terms, and with many users it would hit rate limits for everyone.
 

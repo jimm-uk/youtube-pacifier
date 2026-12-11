@@ -172,6 +172,8 @@ test("network rules are scoped to Pacifier's tabs and initiators", () => {
     assert.ok(!r.condition.resourceTypes.includes("main_frame"), `rule ${r.id} must not touch navigations`);
   }
   assert.ok(rules.some(r => r.action.type === "block"));
+  // Blocking YouTube's attestation stops videos after about a minute.
+  assert.doesNotMatch(JSON.stringify(rules), /jnn-pa|js\/th/);
   for (const r of rules) assert.deepEqual(r.condition.tabIds, [42], `rule ${r.id} must be tab-scoped`);
   const ids = rules.map(r => r.id);
   assert.equal(new Set(ids).size, ids.length);

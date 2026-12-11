@@ -14,9 +14,10 @@
 const RULE_BASE = 9000;
 const BLOCK_DOMAINS = ["doubleclick.net", "googlesyndication.com", "googleadservices.com",
                        "google-analytics.com", "googletagmanager.com", "googletagservices.com",
-                       "imasdk.googleapis.com",
-                       // Web anti-abuse attestation: heavy browser fingerprinting.
-                       "jnn-pa.googleapis.com"];
+                       "imasdk.googleapis.com"];
+// Deliberately not blocked: google.com/js/th/ (BotGuard) and
+// jnn-pa.googleapis.com (attestation). They fingerprint the browser, but
+// without them YouTube stops a video after about a minute.
 const BLOCK_PATHS = [
   "||youtube.com/api/stats/ads", "||youtube-nocookie.com/api/stats/ads",
   "||youtube.com/pagead/", "||youtube-nocookie.com/pagead/",
@@ -25,7 +26,6 @@ const BLOCK_PATHS = [
   "||youtube.com/get_midroll_", "||youtube-nocookie.com/get_midroll_",
   "||youtube.com/youtubei/v1/log_event", "||youtube-nocookie.com/youtubei/v1/log_event",
   "||play.google.com/log",
-  "||google.com/js/th/",        // BotGuard fingerprinting script
 ];
 export const EMBED_REFERER = "https://www.youtube-nocookie.com/";
 
