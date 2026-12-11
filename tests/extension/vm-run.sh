@@ -10,14 +10,21 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 VM=${VM:-pacifier-test}
 GUEST_NODE=${GUEST_NODE:-'~/pacifier-test/node/bin/node'}
 GUEST_BRAVE=${GUEST_BRAVE:-'~/Applications/Brave Browser.app/Contents/MacOS/Brave Browser'}
+# VM_SSH set: a VM reached over ssh instead of Lima.
+if [ -n "${VM_SSH:-}" ]; then
+  tar -C "$ROOT" -cf - extension tests |
+    ssh "$VM_SSH" 'rm -rf /tmp/pacifier && mkdir -p /tmp/pacifier && tar -C /tmp/pacifier -xf -'
+  # ssh joins its arguments into one string for the guest's shell, so quote them.
+  args=
+  for a in "$GUEST_NODE" "$GUEST_BRAVE" "$@"; do
+    args="$args '$(printf %s "$a" | sed "s/'/'\\\\''/g")'"
+  done
+  exec ssh "$VM_SSH" "sh /tmp/pacifier/tests/extension/guest-run.sh $args"
+fi
 limactl shell "$VM" -- rm -rf /tmp/pacifier /tmp/pacifier-ext /tmp/pacifier-tests
 limactl copy -r "$ROOT/extension" "$VM:/tmp/pacifier-ext" >/dev/null
 limactl copy -r "$ROOT/tests" "$VM:/tmp/pacifier-tests" >/dev/null
 limactl shell "$VM" -- sh -c '
-  node=$(printf %s "$1" | sed "s|^~|$HOME|"); brave=$(printf %s "$2" | sed "s|^~|$HOME|"); shift 2
   mkdir -p /tmp/pacifier && mv /tmp/pacifier-ext /tmp/pacifier/extension && mv /tmp/pacifier-tests /tmp/pacifier/tests
-  cd /tmp/pacifier/tests/extension
-  if [ "$1" = "--test" ]; then exec "$node" --test unit.test.mjs; fi
-  script=$1; shift
-  exec "$node" "$script" "$brave" /tmp/pacifier/extension "$@"
+  exec sh /tmp/pacifier/tests/extension/guest-run.sh "$@"
 ' sh "$GUEST_NODE" "$GUEST_BRAVE" "$@"
