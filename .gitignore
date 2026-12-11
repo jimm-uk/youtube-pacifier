@@ -1,7 +1,9 @@
 # Local to this machine / this user — never shared
 CLAUDE.md
+.claude/
 extension/creators.local.js
 tests/extension/vm.env
+pacifier-settings-*.json
 
 # Generated
 __pycache__/
